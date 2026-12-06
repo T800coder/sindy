@@ -1,0 +1,11 @@
+*.mat
+*.asv
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+run_all_log.txt
+.DS_Store
+__pycache__/

@@ -1,0 +1,27 @@
+Case A: R4 model coefficients (nonzero):
+   eq 1  x      -10.000000
+   eq 1  y      10.000000
+   eq 2  x      28.000000
+   eq 2  y      -1.000000
+   eq 2  xz     -1.000000
+   eq 3  z      -2.666667
+   eq 3  xy     1.000000
+   test E_dv: R4 6.09e-16   true eqs 1.96e-17 ;  test E_sim(T=1): R4 2.43e-11   true eqs 2.43e-11
+Case C2: R4 model coefficients (nonzero):
+   eq 1  x      -9.999779
+   eq 1  y      9.999779
+   eq 2  x      27.997998
+   eq 2  y      -0.999609
+   eq 2  xz     -0.999944
+   eq 3  z      -2.666589
+   eq 3  xy     0.999971
+   test E_dv: R4 4.87e-06   true eqs 6.77e-06 ;  test E_sim(T=1): R4 4.47e-05   true eqs 2.43e-11
+Case C4: R4 model coefficients (nonzero):
+   eq 1  x      -10.000000
+   eq 1  y      10.000000
+   eq 2  x      28.000000
+   eq 2  y      -1.000000
+   eq 2  xz     -1.000000
+   eq 3  z      -2.666667
+   eq 3  xy     1.000000
+   test E_dv: R4 1.15e-09   true eqs 1.21e-09 ;  test E_sim(T=1): R4 4.81e-09   true eqs 2.43e-11

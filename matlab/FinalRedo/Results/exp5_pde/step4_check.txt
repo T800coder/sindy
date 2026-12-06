@@ -1,0 +1,32 @@
+omega 0.1:
+   Esim_cos           -> [-34.636 34.636 -9.927]  stable 1
+   Esim_sinLate       -> [-34.636 34.636 -9.927]  stable 1
+   Esim_sinPh         -> [-34.636 34.636 -9.927]  stable 1
+   Esim_cosPh         -> [-34.636 34.636 -9.927]  stable 1
+   EsimStack          -> [-34.636 34.636 -9.927]  stable 1
+   EdvStack           -> [-34.636 34.636 -9.927]  stable 1
+   EdvStack_noStep4   -> [14.998 -14.999 0.000]  stable 0
+omega 1:
+   Esim_cos           -> [-35.038 35.038 -10.004]  stable 1
+   Esim_sinLate       -> [-35.038 35.038 -10.004]  stable 1
+   Esim_sinPh         -> [-35.038 35.038 -10.004]  stable 1
+   Esim_cosPh         -> [-35.038 35.038 -10.004]  stable 1
+   EsimStack          -> [-35.038 35.038 -10.004]  stable 1
+   EdvStack           -> [-35.038 35.038 -10.004]  stable 1
+   EdvStack_noStep4   -> [-35.038 35.038 -10.004]  stable 1
+omega 10:
+   Esim_cos           -> [-38.077 38.077 -10.313]  stable 1
+   Esim_sinLate       -> [-38.077 38.077 -10.313]  stable 1
+   Esim_sinPh         -> [-38.077 38.077 -10.313]  stable 1
+   Esim_cosPh         -> [-38.077 38.077 -10.313]  stable 1
+   EsimStack          -> [-38.077 38.077 -10.313]  stable 1
+   EdvStack           -> [-38.077 38.077 -10.313]  stable 1
+   EdvStack_noStep4   -> [-38.077 38.077 -10.313]  stable 1
+omega 100:
+   Esim_cos           -> [-133.213 133.203 -17.629]  stable 1
+   Esim_sinLate       -> [-133.213 133.203 -17.629]  stable 1
+   Esim_sinPh         -> [-133.213 133.203 -17.629]  stable 1
+   Esim_cosPh         -> [-133.213 133.203 -17.629]  stable 1
+   EsimStack          -> [-133.213 133.203 -17.629]  stable 1
+   EdvStack           -> [-133.213 133.203 -17.629]  stable 1
+   EdvStack_noStep4   -> [-133.213 133.203 -17.629]  stable 1

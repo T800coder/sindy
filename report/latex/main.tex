@@ -1,0 +1,594 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,top=1.4cm,bottom=1.5cm,left=1.9cm,right=1.9cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[sub]{font=footnotesize,skip=1pt}
+\setlist{nosep,leftmargin=1.2em}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+\setlength{\intextsep}{6pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+
+
+\newcommand{\Cs}{C_s}
+\newcommand{\Cavg}{C_{avg}}
+\definecolor{ink}{HTML}{333333}
+\definecolor{selrow}{HTML}{E6EEF8}
+\definecolor{boxfill}{HTML}{F4F6F9}
+\newcommand{\exptag}[1]{{\setlength{\fboxsep}{1pt}\colorbox{ink}{\textcolor{white}{\scriptsize\bfseries Exp\,#1}}}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title
+\begin{center}
+{\Large\bfseries Lithium Diffusion in a Spherical Particle}\\[2pt]
+{\normalsize Effect of flux shape, frequency and diffusivity, and two-equation models for the surface concentration}\\[3pt]
+{\small Ishitva Yadav (24B0400) \quad\textbar\quad CL 443 \quad\textbar\quad Supervisor: Prof.\ Jason Picardo \quad\textbar\quad November 2026}
+\end{center}
+
+% ---------------------------------------------------------------- 1
+\section{Problem and context}
+
+A lithium-ion cell stores its charge as lithium held inside small particles of electrode material. The particle studied here is a cathode particle of NMC811 (LiNi$_{0.8}$Mn$_{0.1}$Co$_{0.1}$O$_2$), taken as a sphere of radius $R = 2\,\mu$m. Lithium sits in fixed sites of the crystal and moves between them by solid-state diffusion. It enters or leaves the particle through its surface, at a rate set by the applied surface flux. How fast it spreads inside is set by the diffusivity, which depends on how full the particle is: when the particle is full, lithium moves about a hundred times more slowly than when it is nearly empty.
+
+Two outputs are followed: the surface concentration $\Cs$, which sets the electrode potential at the particle surface and therefore the cell voltage, and the average concentration $\Cavg$, which measures how much lithium the particle holds. The starting question was whether knowing $\Cavg$ is enough to know $\Cs$. The governing equation, Fick's second law in a sphere (Section~\ref{sec:model}), suggests not: $\Cavg$ depends only on the total lithium transferred, while $\Cs$ also depends on the timing of the flux and on how fast lithium diffuses inside.
+
+\section{Objectives}
+
+\textbf{Objective 1: understand the physical behaviour.} Three inputs of the PDE are changed here: the shape of the flux $\delta(\tau)$, the frequency of the flux, and the diffusivity $f(C)$. They are varied one at a time, and the response of the concentration profile $C(r,\tau)$, of $\Cs$ and of $\Cavg$ is studied: the flux shape in Experiment 1, the flux frequency in Experiment 2 and the diffusivity in Experiment 3. The aim is to find which inputs decide $\Cs$, which decide only $\Cavg$, and how far the surface can drift away from the average.
+
+\textbf{Objective 2: develop low-order models for $\Cs$.} The PDE solver resolves the whole profile on 1000 radial points, most of which is not needed. $\Cavg$ has an exact equation of its own (Equation~\ref{eq:mass}), so the real difficulty is $\Cs$. Two simpler models of only two equations are built and assessed against the PDE: one derived from the PDE by the Galerkin method (Experiment 4), and one found from PDE data by SINDy (Experiment 5, Figure~\ref{fig:map}b). Both use a constant diffusivity, $f=1$, for which the PDE is linear (Experiment 3). Each model is judged by how closely its $\Cs$ follows the PDE as the flux frequency is raised, and both are also tested on a random multisine flux that was not used to build them.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}c l l l@{}}
+\toprule
+Experiment & Objective & What is changed & Diffusivity\\
+\midrule
+1 & 1 & shape of the flux $\delta(\tau)$ & NMC811 $f(C)$\\
+2 & 1 & frequency $\omega$ of a sine flux & NMC811 $f(C)$\\
+3 & 1 & diffusivity, replaced by constants $f$ & constant\\
+4 & 2 & Galerkin two-equation model, tested against the PDE & constant, $f=1$\\
+5 & 2 & SINDy two-equation model, tested against the PDE & constant, $f=1$\\
+\bottomrule
+\end{tabular}
+\caption{The five experiments.}
+\label{tab:exps}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{\input{fig_map.tex}}
+\caption{The two objectives: (a) the inputs of the PDE and the experiment that changes each; (b) the two reduced models.}
+\label{fig:map}
+\end{figure}
+
+\newpage
+% ---------------------------------------------------------------- 3
+\section{Model}
+\label{sec:model}
+
+\subsection{Variables}
+The model is written in dimensionless form (Table~\ref{tab:vars}); $\tilde r$ is the dimensional radius.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.02}
+\begin{tabular}{@{}c c l@{}}
+\toprule
+Symbol & Definition & Meaning\\
+\midrule
+$\tau$ & $D_0t/R^2$ & scaled time; one unit is $R^2/D_0 = 200$\,s\\
+$r$ & $\tilde r/R$ & scaled radius: 0 at the centre, 1 at the surface\\
+$C$ & $c/c_0$ & concentration as a fraction of full ($c_0$ is the maximum concentration)\\
+$f(C)$ & $D(c)/D_0$ & diffusivity relative to the reference value $D_0$\\
+$\delta$ & $jR/(D_0c_0)$ & scaled surface flux ($j$ in mol\,m$^{-2}$\,s$^{-1}$); $\delta>0$: lithium leaves\\
+\bottomrule
+\end{tabular}
+\caption{Dimensionless variables (source: Sharma's M.S.\ thesis, IIT Bombay 2025, Eqs.~5--9).}
+\label{tab:vars}
+\end{table}
+
+\subsection{Governing equation and conditions}
+Inside the particle the concentration obeys Fick's second law in spherical coordinates:
+\begin{align}
+&\frac{\partial C}{\partial \tau}=\frac{1}{r^2}\frac{\partial}{\partial r}\!\left[r^2 f(C)\frac{\partial C}{\partial r}\right],\quad 0<r<1, \label{eq:pde}\\
+&f(C)\frac{\partial C}{\partial r}\Big|_{r=1}=-\delta(\tau),\qquad
+\frac{\partial C}{\partial r}\Big|_{r=0}=0,\qquad
+C(r,0)=1. \label{eq:bc}
+\end{align}
+The surface flux is imposed, the centre is symmetric, and the particle starts full and uniform.
+
+\subsection{Outputs and mass balance}
+The outputs are $\Cs(\tau)=C(1,\tau)$ and $\Cavg(\tau)=3\int_0^1 C\,r^2\,dr$. Multiplying Fick's law (Equation~\ref{eq:pde}) by $3r^2$ and integrating over the particle with the boundary conditions (Equation~\ref{eq:bc}) gives the exact mass balance
+\begin{equation}
+\frac{d\Cavg}{d\tau}=3\Big[r^2 f(C)\frac{\partial C}{\partial r}\Big]_{r=0}^{r=1}=-3\,\delta(\tau),
+\label{eq:mass}
+\end{equation}
+In words: diffusion only moves lithium between shells of the sphere, so it cannot change the total; lithium enters or leaves only through the surface, at the rate $\delta$ (the 3 is the volume factor, $\int_0^1r^2dr=1/3$). So $\Cavg$ is set only by how much lithium has been removed so far, not by the diffusivity.
+
+\subsection{Diffusivity}
+Unless stated otherwise, $f(C)$ is the NMC811 curve used in Sharma's thesis, fitted to the diffusivity measured by Ball et al.\ (2024), $f(C)=p_4+(p_1-p_4)\exp[-\exp(-p_2(C-p_3))]$, with $p_1=0.1008$, $p_2=-8.2105$, $p_3=0.6986$ and $p_4=0.0009$. It is about 0.1 for a nearly empty particle and falls to about 0.0009 as the particle fills. Experiments 3, 4 and 5 replace it by a constant $f$.
+
+\subsection{Flux profiles}
+Six deterministic flux shapes are used, all with the same amplitude $A$:
+\[
+\begin{aligned}
+&\texttt{const}:\ \delta=A, &&\texttt{stepUp}:\ \delta=A\big[1+\tfrac12\tanh 20(\tau-5)\big], &&\texttt{linear}:\ \delta=A\,\tau/10,\\
+&\texttt{linearDown}:\ \delta=A\,(1-\tau/10),\qquad &&\texttt{sin}:\ \delta=A\sin(\omega\tau), &&\texttt{cos}:\ \delta=A\cos(\omega\tau).
+\end{aligned}
+\]
+$\omega=20$ except in Experiment 2. sin and cos push lithium back in for half of each cycle, so $C$ can exceed 1: the model does not cap $C$ at the number of lithium sites, a limitation.
+
+\subsection{Parameters and solver}
+\begin{table}[H]
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}l l @{\hspace{1.4em}} l l@{}}
+\toprule
+\multicolumn{2}{@{}l}{Physical parameters} & \multicolumn{2}{l@{}}{Solver (MATLAB \texttt{pdepe}, spherical mode)}\\
+\midrule
+Radius $R$ & $2\times10^{-6}$\,m & Radial grid & 1000 points\\
+Max.\ concentration $c_0$ & $51554$\,mol\,m$^{-3}$ & Tolerances & relative and absolute $10^{-9}$\\
+Ref.\ diffusivity $D_0$ & $2\times10^{-14}$\,m$^2$\,s$^{-1}$ ($R^2/D_0=200$\,s) & Maximum step & $10^{-2}$ in $\tau$\\
+Ref.\ flux $j_0$ & $4.3\times10^{-6}$\,mol\,m$^{-2}$\,s$^{-1}$ ($\delta_0=0.008341$) & Run length & $0\le\tau\le10$ (2000\,s)\\
+C-rate multiplier & 3, so amplitude $A=3\delta_0=0.025022$ & Time points & 2000\\
+\bottomrule
+\end{tabular}
+\caption{Parameters and solver settings; run length and time points apply to Experiments 1 to 3. \textit{Source:} defaults of the particle solver supplied for this project (\texttt{PDEPESolver.m}, \texttt{givePDEPESol.m}); $D_0$ as in Sharma's thesis.}
+\label{tab:params}
+\end{table}
+
+\newpage
+% ---------------------------------------------------------------- 4
+\section{Experiment 1: flux shape}
+
+Only the shape of $\delta(\tau)$ is changed; $f(C)$ is the NMC811 curve in every run. The first four shapes form two pairs whose members remove the same total lithium (and so end at the same $\Cavg$), so any difference between them in $\Cs$ comes from the shape alone. sin and cos ($\omega=20$) are oscillating cases, not a matched pair: $\tau=10$ is 31.8 periods, not a whole number, so their net lithium removed differs slightly.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}c l c c@{}}
+\toprule
+Pair & Profile & Final $\Cavg$ & Final $\Cs$\\
+\midrule
+\multirow{2}{*}{1} & const & 0.2493 & 0.1981\\
+ & stepUp & 0.2493 & 0.1704\\[1pt]
+\multirow{2}{*}{2} & linear & 0.6247 & 0.5158\\
+ & linearDown & 0.6247 & 0.6158\\[1pt]
+\multirow{2}{*}{osc.} & sin & 0.9981 & 1.1760$^{*}$\\
+ & cos & 1.0033 & 1.0549$^{*}$\\
+\bottomrule
+\end{tabular}
+\caption{Results of Experiment 1, at the end of the run ($\tau=10$). $^{*}$sin and cos oscillate, so their final $\Cs$ is only the value at that instant.}
+\label{tab:exp1}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.86\textwidth}
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2a_delta.png}\caption{Applied flux $\delta(\tau)$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2b_Cs.png}\caption{$\Cs$ against $\tau$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2c_Cavg.png}\caption{$\Cavg$ against $\tau$.}\end{subfigure}\\[3pt]
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2d_C_vs_r_tau2.png}\caption{$C(r)$ at $\tau=2$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2e_C_vs_r_tau6.png}\caption{$C(r)$ at $\tau=6$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}\centering\includegraphics[width=\linewidth]{mfigs/fig2f_C_vs_r_tau10.png}\caption{$C(r)$ at $\tau=10$.}\end{subfigure}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.12\textwidth}\centering
+\includegraphics[width=\linewidth]{mfigs/fig2_key.png}
+\end{minipage}
+\caption{Experiment 1: the six flux shapes and the response of the particle. In (d) to (f), $r=0$ is the centre and $r=1$ the surface.}
+\label{fig:exp1}
+\end{figure}
+
+\textbf{Inferences.}\vspace{-2pt}
+\begin{itemize}[itemsep=1pt]
+\item \textbf{$\Cavg$ follows the lithium removed; $\Cs$ follows the shape.} Both matched pairs end at the same $\Cavg$ (Figure~\ref{fig:exp1}c, Equation~\ref{eq:mass}) but at a different $\Cs$ (Figure~\ref{fig:exp1}b).
+\item \textbf{Flux applied late gives the lowest $\Cs$.} stepUp and linear end at the lower $\Cs$ (0.1704 against 0.1981, 0.5158 against 0.6158), because at the end of the run they apply the larger flux.
+\item \textbf{A sharp front moves inward.} Because $f$ is so small near $C=1$, the core stays at $C=1$ and meets the emptied shell at a steep front (Figure~\ref{fig:exp1}d to f). The front moves in faster when more lithium has been removed; by $\tau=10$ it has reached the centre for const, stepUp and linearDown.
+\item \textbf{An oscillating flux disturbs only a thin surface layer.} sin and cos remove almost no lithium, so $\Cavg$ stays near 1 while $\Cs$ swings between 0.84 and 1.19; $C$ rises above 1 when negative flux pushes lithium back in, and the interior keeps its starting value.
+\end{itemize}
+\textbf{What this changed.} Knowing how much lithium has left the particle is not enough to know its surface. This moved my attention from the total lithium removed to the timescale over which it is removed, so I studied the frequency of the flux next.
+
+\newpage
+% ---------------------------------------------------------------- 5
+\section{Experiment 2: frequency of the oscillating flux}
+
+Experiment 1 showed that an oscillating flux disturbs only a thin layer near the surface. Here the flux is fixed at $\delta(\tau)=A\sin(\omega\tau)$ and only $\omega$ is changed: 2, 5, 10, 20, 40 and 80 (periods of 628 to 16\,s), with the NMC811 $f(C)$. The time plots show $5\le\tau\le6$ (200\,s), because at $\omega=80$ the full run holds more than 120 oscillations; darker lines are lower frequencies.
+\vfill
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.43\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp2r_delta_vs_tau.png}\caption{Applied flux $\delta(\tau)$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.43\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp2r_Cs_vs_tau.png}\caption{$\Cs$ against $\tau$.}\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.41\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp2r_Cs_vs_delta.png}\caption{$\Cs$ against $\delta$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.43\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp2r_Cavg_vs_tau.png}\caption{$\Cavg$ against $\tau$.}\end{subfigure}
+\caption{Experiment 2: sine flux at six frequencies, NMC811 diffusivity.}
+\label{fig:exp2}
+\end{figure}
+
+\vfill
+\noindent\begin{minipage}[t]{0.56\textwidth}
+\vspace{0pt}
+\textbf{Inferences.}
+\begin{itemize}[itemsep=2pt]
+\item \textbf{Smaller swing in $\Cs$.} $\Cs$ spans 0.729 to 1.618 at $\omega=2$ but only 0.889 to 1.092 at $\omega=80$ (b).
+\item \textbf{$\Cavg$ hardly moves} (d). By Equation~\ref{eq:mass}, $d\Cavg/d\tau=-3\delta$, so $\Cavg$ falls for only half a cycle before it recovers; its minimum rises from 0.925 at $\omega=2$ to 0.998 at $\omega=80$.
+\item \textbf{$\Cs$ depends on history.} $\Cs$ against $\delta$ is a loop (c), which shrinks with $\omega$. It is not an ellipse (a linear system would give one), because $f$ depends on $C$: when lithium is pushed in ($C>1$), $f=0.0009$ and lithium piles up at the surface; when it is drawn out, $f$ rises (0.03 at $C=0.73$) and the surface refills faster. At $\omega=2$, $\Cs$ rises 0.62 above 1 but falls only 0.27 below.
+\item \textbf{The gap $\Cavg-\Cs$ changes sign every half cycle.} Its largest value falls from 0.215 at $\omega=2$ to 0.110 at $\omega=80$.
+\item \textbf{Thinner disturbed layer.} The profile differs from its centre value by more than 0.01 from about $r=0.63$ outwards at $\omega=2$, but only beyond $r\approx0.98$ at $\omega=80$ (Figure~\ref{fig:exp2r}).
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\textwidth}
+\vspace{0pt}
+\centering
+\includegraphics[width=\linewidth]{mfigs/fig4_exp2_C_vs_r.png}
+\captionof{figure}{Experiment 2: $C(r)$ at $\tau=2$, 6 and 10.}
+\label{fig:exp2r}
+\end{minipage}
+\vfill
+\textbf{What this changed.} A fast flux disturbs only a thin shell, while the interior hardly moves. How thick that shell is, and how far the surface can drift from the average, should depend on how fast lithium diffuses, so I next varied the diffusivity on its own.
+
+\newpage
+% ---------------------------------------------------------------- 6
+\section{Experiment 3: constant diffusivity}
+
+Experiments 1 and 2 used the NMC811 $f(C)$, which changes a hundredfold with concentration. To see the effect of the size of the diffusivity alone, $f(C)$ is replaced by a constant $f$, taking 0.01, 0.1, 1, 10 and 100. With a constant $f$ the PDE is linear. The flux is fixed at $\delta(\tau)=A\sin(20\tau)$ and all other settings are unchanged; $D_0$ is not changed, so all five runs share the same time axis. The same window $5\le\tau\le6$ is used; darker lines are smaller $f$.
+\vfill
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.45\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp3r_Cs_vs_tau.png}\caption{$\Cs$ against $\tau$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.45\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp3r_gap_vs_tau.png}\caption{$\Cavg-\Cs$ against $\tau$.}\end{subfigure}\\[6pt]
+\begin{subfigure}[c]{0.43\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp3r_Cs_vs_delta.png}\caption{$\Cs$ against $\delta$.}\end{subfigure}\hfill
+\begin{subfigure}[c]{0.46\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/exp3r_C_vs_r_panels.png}\caption{$C(r)$ at $\tau=2$, 6 and 10.}\end{subfigure}
+\caption{Experiment 3: sine flux at $\omega=20$ with five constant diffusivities.}
+\label{fig:exp3}
+\end{figure}
+\vfill
+\textbf{Inferences.}\vspace{-2pt}
+\begin{itemize}[itemsep=2pt]
+\item \textbf{A larger diffusivity makes the particle more uniform.} At $f=0.01$ the profile is flat through the interior and turns sharply in the last few percent of the radius, reaching 1.05 at the surface at $\tau=10$ while the centre sits near 0.996. At $f=100$ it is flat across the whole radius (Figure~\ref{fig:exp3}d).
+\item \textbf{The swing in $\Cs$ and the gap both shrink with $f$.} The $\Cs$ range narrows from 0.9228 to 1.0527 at $f=0.01$, to 0.9740 to 1.0148, 0.9897 to 1.0028, 0.9924 to 1.0001, and 0.99249 to 1.00000 at $f=100$. The largest gap falls from 0.0710 to 0.0198, 0.00418, 0.000499 and 0.000051 (Figure~\ref{fig:exp3}b).
+\item \textbf{The loop is an exact ellipse.} With a constant $f$ the PDE is linear, so once the start-up transient has died away a sine flux gives a pure sine $\Cs$ and the loop is an ellipse (Figure~\ref{fig:exp3}c), unlike the distorted loops of Experiment 2. It flattens as $f$ grows.
+\item \textbf{$\Cavg$ does not depend on $f$.} It is the same in all five runs, from 0.99249 to 1.00000 with a final value of 0.99808, because the flux is the same and Equation~\ref{eq:mass} contains no diffusivity.
+\end{itemize}
+\textbf{What this changed.} Experiments 1 to 3 showed what controls $\Cs$: the timing and frequency of the flux and the diffusivity. With constant $f$ the problem is linear and the profile is smooth, which suggested that the full radial profile might be replaced by a much simpler description. I therefore built the reduced models of Experiments 4 and 5 for a constant $f=1$: the problem is then linear, $f$ comes out of the Galerkin integrals, and any other constant $f$ follows by rescaling time ($\tau'=f\tau$). These models do not cover the NMC811 $f(C)$.
+\vfill
+
+\newpage
+% ---------------------------------------------------------------- 7
+\section{Experiment 4: two-equation model by the Galerkin method}
+
+The aim is two ordinary differential equations (ODEs), for $\Cavg$ and $\Cs$, derived from the PDE and tested against it, with $f=1$ here and in Experiment 5.
+
+\subsection{Galerkin approximation}
+The profile is approximated by $N$ fixed radial shapes $P_k(r)$, each multiplied by a coefficient that depends only on time (in plain terms: the first shape carries the average, the second how far the surface is from it). The shapes are orthogonal with the spherical weight $r^2$, and the first is $P_1=1$:
+\begin{equation}
+C(r,\tau)\approx\sum_{k=1}^{N}\alpha_k(\tau)\,P_k(r),\qquad \int_0^1 r^2P_i(r)P_j(r)\,dr=0\ \ (i\neq j),\qquad P_1(r)=1.
+\label{eq:galapprox}
+\end{equation}
+The error left in the PDE is made orthogonal to every shape: multiply by $r^2P_i$, integrate over the particle, and integrate the diffusion term by parts,
+\[
+\int_0^1\! P_i\,\frac{\partial}{\partial r}\Big(r^2 f\frac{\partial C}{\partial r}\Big)dr=\Big[P_i\,r^2 f\frac{\partial C}{\partial r}\Big]_0^1-\int_0^1\! r^2P_i' f\frac{\partial C}{\partial r}\,dr .
+\]
+The boundary term becomes the surface flux, $-P_i(1)\,\delta(\tau)$; the remaining integral is diffusion between the shapes. This gives one ODE per shape; with constant $f$,
+\begin{equation}
+\frac{d\Cs}{d\tau}=-\delta(\tau)\sum_{i=1}^{N}\frac{P_i(1)^2}{\int_0^1 r^2P_i^2\,dr}\;-\;f\sum_{i=1}^{N}\frac{P_i(1)\int_0^1 r^2P_i'(r)\sum_k\alpha_kP_k'(r)\,dr}{\int_0^1 r^2P_i^2\,dr},
+\qquad
+\frac{d\Cavg}{d\tau}=\frac{d\alpha_1}{d\tau}=-3\,\delta(\tau).
+\label{eq:galproj}
+\end{equation}
+
+\subsection{Choice of shapes, $N=2$}
+The second shape is $P_2=r^2+c$, the simplest shape that is even in $r$ (so $\partial C/\partial r=0$ at the centre) and can bend. The constant $c$ is fixed by orthogonality with $P_1$:
+\begin{equation}
+\int_0^1 r^2(r^2+c)\,dr=\frac15+\frac c3=0\ \Rightarrow\ c=-\frac35,\qquad P_1=1,\quad P_2=r^2-\frac35,\qquad C=\alpha_1+\alpha_2\Big(r^2-\frac35\Big).
+\label{eq:shapes}
+\end{equation}
+The profile is a parabola in $r$. Two shapes give two independent coefficients, which can be written with the two chosen states $\Cs$ and $\Cavg$.
+
+\subsection{Linking $\alpha_1$, $\alpha_2$ to $\Cavg$ and $\Cs$}
+In $\Cavg=3\int_0^1Cr^2\,dr$ the $\alpha_2$ term vanishes by orthogonality; at $r=1$ the parabola gives $\Cs$:
+\begin{equation}
+\Cavg=3\Big[\frac{\alpha_1}{3}+\alpha_2\cdot0\Big]=\alpha_1,\qquad
+\Cs=\alpha_1+\frac25\alpha_2
+\ \Rightarrow\ 
+\alpha_1=\Cavg,\quad \alpha_2=\frac52\,(\Cs-\Cavg).
+\label{eq:alphas}
+\end{equation}
+
+\subsection{Evaluating the projection}
+\begin{minipage}[c]{0.40\textwidth}
+\centering\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+ & $P_i(1)$ & $\int_0^1 r^2P_i^2\,dr$ & $P_i'(r)$\\
+\midrule
+$P_1=1$ & 1 & 1/3 & 0\\
+$P_2=r^2-\tfrac35$ & 2/5 & 4/175 & $2r$\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Values used in Equation~\ref{eq:galproj}.}
+\label{tab:galvals}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.57\textwidth}
+\textbf{Flux term:} $\dfrac{1^2}{1/3}+\dfrac{(2/5)^2}{4/175}=3+7=10$.\\[3pt]
+\textbf{Diffusion term:} $P_1'=0$, so only $i=2$ contributes, and $\sum_k\alpha_kP_k'=2r\alpha_2$:
+\[
+\frac{\tfrac25\, f\int_0^1 r^2(2r)(2r\alpha_2)\,dr}{4/175}=\frac{\tfrac25\cdot\tfrac45 f\alpha_2}{4/175}=14f\alpha_2 .
+\]
+\end{minipage}
+
+\vspace{4pt}
+So $d\Cs/d\tau=-10\delta-14f\alpha_2$, and with $\alpha_2$ from Equation~\ref{eq:alphas}, $14f\alpha_2=35f(\Cs-\Cavg)$.
+
+\subsection{The two-equation Galerkin model}
+\begin{equation}
+\boxed{\ \frac{d\Cavg}{d\tau}=-3\,\delta(\tau),\qquad \frac{d\Cs}{d\tau}=-35f\,(\Cs-\Cavg)-10\,\delta(\tau),\qquad \Cs(0)=\Cavg(0)=1.\ }
+\label{eq:galerkin}
+\end{equation}
+With $f=1$, $d\Cs/d\tau=-35\Cs+35\Cavg-10\delta$. The model assumes a constant $f$, a profile made of 1 and $r^2$ at every instant, and a uniform start. \textbf{A check.} If the flux changes slowly, the profile has time to settle, and the surface and the average then fall at the same rate: $d\Cs/d\tau=d\Cavg/d\tau=-3\delta$. Putting this into Equation~\ref{eq:galerkin} gives $\Cs-\Cavg=-\delta/(5f)$: during a steady discharge the surface sits below the average by an amount that grows with the flux and shrinks with the diffusivity. This is also the exact long-time result of the PDE for a constant flux, so the model is right in this limit.
+
+\newpage
+\subsection{Test against the PDE}
+The flux is $\delta(\tau)=A\cos(\omega\tau)$ at $\omega=0.5$, 1, 2, 3, 5, 10, 20, 30, 50, 100 and 200. Each run lasts $\tau_{max}=\max(10,\ 5\text{ periods})$ with time step $\min(0.005,\ \text{period}/100)$, on the same 1000-point radial grid. The Galerkin model, Equation~\ref{eq:galerkin}, is solved on the same time points from $\Cs=\Cavg=1$.
+
+\textbf{Error measure} (range-normalised RMS). For a prediction $\hat y$ and a reference $y$ sampled at $n$ points of a time window $W$,
+\begin{equation}
+\mathrm{Rel}_W(\hat y,y)=100\times\frac{\mathrm{RMS}_W(\hat y-y)}{\max_W y-\min_W y}\ \%,\qquad \mathrm{RMS}_W(e)=\sqrt{\frac1n\sum_{k=1}^{n}e(t_k)^2},
+\label{eq:rel}
+\end{equation}
+The denominator is the band of the reference in the same window. Here $\hat y=C_{s,\mathrm{model}}$ and $y=C_{s,\mathrm{PDE}}$. Dividing by $\Cs$ itself would make every error look tiny, since $\Cs$ stays near 1.
+
+\textbf{Window.} The whole run includes the sudden start; the last period measures steady operation. With constant $f$ the problem is linear and the periods repeat: at $\omega=30$ consecutive PDE periods differ by at most $4.5\times10^{-10}$, and the error over the last two periods (5.717\%) matches the last period (5.729\%), which is used from here on.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}r c c c c c c@{}}
+\toprule
+ & \multicolumn{2}{c}{$\Cs$ range, whole run} & Band of & RMS abs.\ error & \multicolumn{2}{c}{Rel (\%)}\\
+\cmidrule(lr){2-3}\cmidrule(l){6-7}
+$\omega$ & PDE & Galerkin & $C_{s,\mathrm{PDE}}$ & (last period) & whole run & last period\\
+\midrule
+0.5 & 0.84971 to 1.15029 & 0.84971 to 1.15029 & 0.3006 & $4.06\times10^{-7}$ & 0.005 & 0.0001\\
+1 & 0.92462 to 1.07538 & 0.92462 to 1.07538 & 0.1508 & $1.61\times10^{-6}$ & 0.015 & 0.0011\\
+2 & 0.96186 to 1.03814 & 0.96185 to 1.03815 & 0.0763 & $6.38\times10^{-6}$ & 0.043 & 0.0084\\
+3 & 0.97408 to 1.02592 & 0.97407 to 1.02593 & 0.0518 & $1.43\times10^{-5}$ & 0.081 & 0.0275\\
+5 & 0.98357 to 1.01643 & 0.98354 to 1.01646 & 0.0329 & $3.85\times10^{-5}$ & 0.172 & 0.1173\\
+10 & 0.99022 to 1.00978 & 0.99003 to 1.00997 & 0.0196 & $1.38\times10^{-4}$ & 0.735 & 0.7031\\
+20 & 0.99349 to 1.00652 & 0.99299 to 1.00701 & 0.0130 & $3.90\times10^{-4}$ & 3.002 & 2.9984\\
+30 & 0.99481 to 1.00524 & 0.99425 to 1.00577 & 0.0104 & $5.95\times10^{-4}$ & 5.672 & 5.7293\\
+50 & 0.99609 to 1.00398 & 0.99581 to 1.00427 & 0.0078 & $7.95\times10^{-4}$ & 10.109 & 10.1720\\
+100 & 0.99732 to 1.00275 & 0.99763 to 1.00249 & 0.0054 & $8.69\times10^{-4}$ & 16.046 & 16.1873\\
+200 & 0.99814 to 1.00191 & 0.99877 to 1.00130 & 0.0037 & $7.79\times10^{-4}$ & 20.752 & 20.9497\\
+\bottomrule
+\end{tabular}
+\caption{Galerkin model against the PDE, cosine flux, $f=1$.}
+\label{tab:galres}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/galerkin_cos_w3.png}\caption{$\omega=3$.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.42\textwidth}\centering\includegraphics[width=\linewidth]{mfigs/galerkin_cos_w30.png}\caption{$\omega=30$.}\end{subfigure}
+\caption{$\Cs$ from the PDE and from the Galerkin model over the last two periods.}
+\label{fig:galerkin}
+\end{figure}
+
+\textbf{Inferences.}\vspace{-2pt}
+\begin{itemize}[itemsep=1pt]
+\item \textbf{Nearly exact at low frequency.} Up to $\omega=5$ the last-period error is below 0.12\%, and at $\omega=3$ the two curves cannot be told apart (Figure~\ref{fig:galerkin}a).
+\item \textbf{The error grows with frequency}, to 0.70\% at $\omega=10$, 5.7\% at $\omega=30$ and 21\% at $\omega=200$. At $\omega=30$ a visible gap opens (Figure~\ref{fig:galerkin}b).
+\item \textbf{Why it grows.} The absolute error rises about 2000 times ($4.1\times10^{-7}$ to $7.8\times10^{-4}$) while the band of $\Cs$ shrinks about eightyfold (0.30 to 0.0037).
+\item \textbf{The start matters at low frequency.} At $\omega=0.5$ the whole-run error (0.005\%) is about 40 times the unrounded last-period error (0.00013\%), because the flux is switched on suddenly.
+\end{itemize}
+\textbf{What this changed.} The model is excellent at low frequency, but it assumes a parabolic profile, which cannot follow the thin surface layer that a fast flux creates (Experiment 2), so its error grows with frequency. Rather than guess a better shape, I tried finding the equation from PDE data.
+
+\newpage
+% ---------------------------------------------------------------- 8
+\section{Experiment 5: SINDy}
+
+SINDy (sparse identification of nonlinear dynamics; Brunton, Proctor and Kutz, \emph{PNAS}, 2016) finds an equation directly from data. Instead of deriving it from shapes as in Experiment 4, the equation for $d\Cs/d\tau$ is identified from PDE data and its coefficients are compared with the Galerkin values $(-35,\,+35,\,-10)$. Because the answer for the PDE is not known in advance, the code and the way $\lambda$ is chosen are first checked on the Lorenz system, where the true equations are known and any error in the procedure would show.
+
+\subsection{Method}
+\textbf{Identification.} Data are collected at many times and stacked as $\dot X=\Theta(X)\,\Xi$: each column of the library $\Theta$ is one candidate term evaluated on the data, and $\Xi$ holds the unknown coefficients. $\Xi$ is found by sequentially thresholded least squares (STLSQ): fit by least squares, set every coefficient smaller than a threshold $\lambda$ to zero, refit with the remaining terms, and repeat (10 passes). The threshold acts on the coefficients directly. A larger $\lambda$ keeps fewer terms.
+
+\textbf{Data and errors.} Training data are used for the fit, validation data (not used in the fit) to score every model and choose $\lambda$, and test data once, after $\lambda$ is chosen. All errors use Equation~\ref{eq:rel}; with several variables, Rel is computed for each with its own band and averaged.
+$E_{train}$ compares $\Theta\Xi$ with the fitted derivative on the training data; $E_{dv}$ does the same on the validation data, at the true states; $E_{sim}$ solves the identified equations from the start of a validation run and compares the states ($\infty$ if the solution blows up).
+
+\textbf{Choosing $\lambda$ (rule R4).} $\lambda$ is swept on a log grid with four values per decade, $\lambda_k=10^{k/4}$ (\dots, 0.562, 1, 1.78, 3.16, 5.62, 10, \dots). Then:
+(1)~run STLSQ at every $\lambda$; (2)~merge $\lambda$ values that give the same model into one model with a $\lambda$ range; (3)~score each model on the validation data; (4)~discard unstable models, keeping the empty model; (5)~order the rest from largest to smallest $\lambda$; (6)~between neighbours compute the drop $\log_{10}E_{before}-\log_{10}E_{after}$; (7)~select the model just after the largest drop (the ``knee''); (8)~use the largest $\lambda$ of its range; (9)~score it once on the test data. In words, R4 adds terms while they buy a large drop in error and stops where more terms buy almost nothing.
+
+\subsection{Check on the Lorenz system}
+The first difficulty was choosing $\lambda$: the model with the lowest derivative error need not be correct, or even stable when solved. So I first tested the rules for choosing $\lambda$ on the Lorenz system, whose equations are known, before using them on the particle. The Lorenz system $\dot x=\sigma(y-x)$, $\dot y=x(\rho-z)-y$, $\dot z=xy-\beta z$ with $\sigma=10$, $\rho=28$, $\beta=8/3$ has seven true terms: $\dot x=-10x+10y$, $\dot y=28x-y-xz$, $\dot z=xy-2.6667z$. Training: from $(-8,7,27)$, $0\le t\le100$, $\Delta t=0.001$. The library holds all polynomials in $x,y,z$ up to fifth order, 56 terms per equation, so SINDy must find 7 true terms among $56\times3=168$. Validation: three runs from $(5,-5,20)$, $(-3,4,30)$, $(8,8,15)$; test: three from $(1,-1,25)$, $(-6,6,18)$, $(10,3,32)$; each $0\le t\le20$. $\lambda$ is chosen with $E_{dv}$, because chaos limits $E_{sim}$ to short times ($T=0.5$, 1, 2). Four rules for choosing $\lambda$ from the sweep are compared, each applied to $E_{dv}$ and to $E_{sim}(T{=}1)$: \textbf{R1}, the largest $\lambda$ whose error is within 10\% of the smallest error; \textbf{R2}, the same but within a factor of 10; \textbf{R3}, the largest $\lambda$ whose error is below a fixed level, $10^{-3}$; \textbf{R4}, the knee rule of Section~8.1. The derivative is obtained in three ways, leaving out the end points where the central formulas cannot be used:
+\[
+\text{A: exact;}\quad
+\text{C2: }\dot X_i\approx\frac{X_{i+1}-X_{i-1}}{2\Delta t}\ (\propto\Delta t^2);\quad
+\text{C4: }\dot X_i\approx\frac{-X_{i+2}+8X_{i+1}-8X_{i-1}+X_{i-2}}{12\,\Delta t}\ (\propto\Delta t^4).
+\]
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}l l c c c c c c@{}}
+\toprule
+ & & \multicolumn{4}{c}{Terms (wrong terms) picked by each rule} & $\lambda$ range giving & Max.\ coefficient\\
+\cmidrule(lr){3-6}
+Case & Error & R1 & R2 & R3 & R4 & the 7 true terms & error, R4 model\\
+\midrule
+A & $E_{dv}$ & 7 (0) & 7 (0) & 7 (0) & 7 (0) & \multirow{2}{*}{$10^{-12}$ to 0.56} & \multirow{2}{*}{$1.2\times10^{-13}$}\\
+A & $E_{sim}(1)$ & 7 (0) & 7 (0) & 7 (0) & 7 (0) & & \\
+C2 & $E_{dv}$ & 51 (44) & 42 (35) & 7 (0) & 7 (0) & \multirow{2}{*}{$5.6\times10^{-5}$ to 0.56} & \multirow{2}{*}{$2.0\times10^{-3}$}\\
+C2 & $E_{sim}(1)$ & 19 (12) & 7 (0) & 7 (0) & 7 (0) & & \\
+C4 & $E_{dv}$ & 53 (46) & 56 (49) & 7 (0) & 7 (0) & \multirow{2}{*}{$1.8\times10^{-8}$ to 0.56} & \multirow{2}{*}{$2.3\times10^{-7}$}\\
+C4 & $E_{sim}(1)$ & 53 (46) & 7 (0) & 7 (0) & 7 (0) & & \\
+\bottomrule
+\end{tabular}
+\caption{Lorenz: the model picked by each rule for choosing $\lambda$ (rules defined above).}
+\label{tab:lorenz}
+\end{table}
+
+\noindent\begin{minipage}[c]{0.57\textwidth}
+\begin{itemize}[itemsep=2pt]
+\item \textbf{R4 finds the true equations in every case,} always at $\lambda=0.56$, with the other 161 coefficients zero (C2: $\dot x=-9.999779x+9.999779y$). On the test runs they score as well as the true equations (C2: $E_{dv}=4.9\times10^{-6}$, against $6.8\times10^{-6}$ for the true equations).
+\item \textbf{R1 and R2 fail with approximate derivatives,} picking up to 56 terms, since the smallest error belongs to an overfitted model (Figure~\ref{fig:lorenz}). R3 works only because its level was set after seeing the results; R4 needs no such number.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.40\textwidth}
+\centering
+\includegraphics[width=\linewidth]{mfigs/sindy_lorenz_errors.png}
+\captionof{figure}{Lorenz: the three errors against $\lambda$ ($\lambda$ decreases to the right); lower panels: number of terms. Dotted line: $\lambda=0.56$.}
+\label{fig:lorenz}
+\end{minipage}
+
+
+\subsection{SINDy on the PDE, one frequency at a time}
+\textbf{Library and training.} The library is $\{\Cs,\Cavg,\delta\}$, the terms of the Galerkin model, so SINDy fits $d\Cs/d\tau=\xi_1\Cs+\xi_2\Cavg+\xi_3\delta$; $\Cavg$ follows the exact mass balance and is not fitted. With $f=1$ and $\delta=A\sin(\omega\tau)$, one model is fitted at each of $\omega=0.1$, 1, 10 and 100, each run covering five periods with $\Delta\tau=P/200$ (1001 points; $P=2\pi/\omega$ from 62.83 to 0.0628). $d\Cs/d\tau$ is taken by second-order differences (central inside, one-sided at the two ends).
+
+\noindent\begin{minipage}[t]{0.56\textwidth}
+\vspace{0pt}
+\textbf{Validation} (to choose $\lambda$). Four runs at the same $\omega$, each 10 periods; ``stacked'' is the mean of their errors:
+\begin{itemize}[itemsep=0pt]
+\item \emph{cos}: $A\cos(\omega\tau)$ from a uniform particle;
+\item \emph{sin late}: periods 6 to 15 of the training sine, the model started from the PDE's $\Cs$, $\Cavg$ at $\tau=5P$;
+\item \emph{sin ph}, \emph{cos ph}: sine and cosine with a phase of $\pi/4$.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.41\textwidth}
+\vspace{0pt}
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r c c@{}}
+\toprule
+$\omega$ & $(a_1,a_2,a_3)$ & $(\phi_1,\phi_2,\phi_3)$\\
+\midrule
+0.1 & (0.82, 0.74, 0.75) & (4.62, 3.09, 0.48)\\
+1 & (0.54, 0.91, 0.82) & (1.24, 3.70, 5.63)\\
+10 & (0.91, 0.53, 0.69) & (4.99, 2.70, 4.75)\\
+100 & (0.62, 0.97, 0.53) & (1.31, 0.81, 2.65)\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Random multisine test input.}
+\label{tab:multisine}
+\end{minipage}
+
+\vspace{3pt}
+\textbf{Test} (used once, after $\lambda$ is chosen). A random multisine $\delta=s\sum_{k=1}^{3}a_k\sin(\omega_k\tau+\phi_k)$ with $\omega_k=\omega/2,\ \omega,\ 2\omega$, scaled so that $\max|\delta|=A$, over 10 periods; the amplitudes $a_k$ and phases $\phi_k$ were drawn once at random and then fixed (Table~\ref{tab:multisine}).
+
+\textbf{Errors.} $E_{sim}$ solves the identified equation with $d\Cavg/d\tau=-3\delta$ from the PDE's starting $\Cs$, $\Cavg$ and compares $\Cs$ over the whole run; $E_{dv}$ compares $\xi_1\Cs+\xi_2\Cavg+\xi_3\delta$ at the PDE's states with its $d\Cs/d\tau$ (Rel, \%). $\lambda$ is chosen with the stacked $E_{sim}$, since the goal is $\Cs$ itself.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}r l r r r c r r r@{}}
+\toprule
+ & & \multicolumn{3}{c}{Coefficients of} & & $E_{sim}$ (\%) & $E_{dv}$ (\%) & \\
+\cmidrule(lr){3-5}
+$\omega$ & $\lambda$ range & $\Cs$ & $\Cavg$ & $\delta$ & Stable & stacked & stacked & $E_{train}$ (\%)\\
+\midrule
+0.1 & 18 to 1000 & 0 & 0 & 0 & yes & 49 & 34.1 & 35.3\\
+0.1 & 10 & $+14.998$ & $-14.999$ & 0 & no & $\infty$ & 0.964 & 0.143\\
+\rowcolor{selrow}0.1 & $10^{-6}$ to 5.6 & $-34.636$ & $+34.636$ & $-9.927$ & yes & $3.3\times10^{-5}$ & 1.27 & $9.06\times10^{-3}$\\
+1 & 18 to 1000 & 0 & 0 & 0 & yes & 49 & 24.3 & 35.3\\
+\rowcolor{selrow}1 & $10^{-6}$ to 10 & $-35.038$ & $+35.038$ & $-10.004$ & yes & $3.3\times10^{-3}$ & 0.136 & 0.0436\\
+10 & 18 to 1000 & 0 & 0 & 0 & yes & 45 & 17.3 & 35.2\\
+\rowcolor{selrow}10 & $10^{-6}$ to 10 & $-38.077$ & $+38.077$ & $-10.313$ & yes & 0.17 & 1.01 & 0.641\\
+100 & 32 to 1000 & 0 & 0 & 0 & yes & 39 & 16.5 & 34.5\\
+100 & 18 & $+28.745$ & $-28.738$ & 0 & no & $\infty$ & 16.1 & 33.5\\
+\rowcolor{selrow}100 & $10^{-6}$ to 10 & $-133.213$ & $+133.203$ & $-17.629$ & yes & 1.7 & 1.86 & 2.82\\
+\bottomrule
+\end{tabular}
+\caption{Models found in the $\lambda$ sweep ($10^{-6}$ to $10^3$). Shaded: selected by R4 ($\lambda=5.6$ at $\omega=0.1$, else 10).}
+\label{tab:pdesweep}
+\end{table}
+
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}r c c c c c c c@{}}
+\toprule
+ & \multicolumn{3}{c}{$\xi_1$ (coefficient of $\Cs$)} & \multicolumn{3}{c}{$\xi_3$ (coefficient of $\delta$)} & Test, $E_{sim}$ (\%)\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-8}
+$\omega$ & C2 & C4 & C2, ends dropped & C2 & C4 & C2, ends dropped & Galerkin / SINDy\\
+\midrule
+0.1 & $-34.636$ & $-35.000$ & $-34.996$ & $-9.927$ & $-10.000$ & $-9.999$ & $2.11\times10^{-6}$ / $5.52\times10^{-5}$\\
+1 & $-35.038$ & $-35.043$ & $-35.039$ & $-10.004$ & $-10.005$ & $-10.004$ & $2.19\times10^{-3}$ / $1.82\times10^{-3}$\\
+10 & $-38.077$ & $-38.084$ & $-38.078$ & $-10.313$ & $-10.314$ & $-10.313$ & 0.757 / 0.564\\
+100 & $-133.213$ & $-133.249$ & $-133.222$ & $-17.629$ & $-17.633$ & $-17.630$ & 11.5 / 3.94\\
+\bottomrule
+\end{tabular}
+\caption{Selected coefficients for three derivative methods (C4, ends dropped: end points left out; Galerkin: $\xi_1=-35$, $\xi_3=-10$; $\xi_2=-\xi_1$ to 0.01), and the multisine test error.}
+\label{tab:coef}
+\end{table}
+
+\textbf{Why step 4 is needed.} Without it, $E_{dv}$ at $\omega=0.1$ picks $d\Cs/d\tau=14.998\Cs-14.999\Cavg$, which blows up; with it, every validation error picks the three-term model. The lowest derivative error does not guarantee a stable model.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\textwidth]{mfigs/sindy_test_cs.png}
+\caption{$\Cs$ on the random multisine test input, last two periods, at $\omega=1$ and $\omega=100$: PDE, Galerkin model, and SINDy model trained at the same $\omega$.}
+\label{fig:sindytest}
+\end{figure}
+
+\subsection{Cross-test: trained at one frequency, tested at another}
+Every selected model, and the Galerkin model, is run on the cosine input at each $\omega$ and scored over the last period by Rel of $\Cs$, and by the same RMS error over the band of $\Cs-\Cavg$ (``gap''), since at low $\omega$ the swing of $\Cs$ is almost all $\Cavg$, which every model gets right.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+ & \multicolumn{2}{c}{Test $\omega=0.1$} & \multicolumn{2}{c}{Test $\omega=1$} & \multicolumn{2}{c}{Test $\omega=10$} & \multicolumn{2}{c}{Test $\omega=100$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+Model & $\Cs$ & gap & $\Cs$ & gap & $\Cs$ & gap & $\Cs$ & gap\\
+\midrule
+Galerkin & $1.37\times10^{-6}$ & $2.05\times10^{-4}$ & $1.07\times10^{-3}$ & 0.0161 & 0.704 & 1.48 & 16.3 & 20.1\\
+SINDy, trained at 0.1 & \cellcolor{selrow}$5.23\times10^{-5}$ & \cellcolor{selrow}$7.84\times10^{-3}$ & $1.23\times10^{-3}$ & 0.0185 & 0.716 & 1.51 & 16.4 & 20.3\\
+SINDy, trained at 1 & $1.31\times10^{-4}$ & 0.0196 & \cellcolor{selrow}$4.40\times10^{-4}$ & \cellcolor{selrow}$6.64\times10^{-3}$ & 0.695 & 1.46 & 16.3 & 20.1\\
+SINDy, trained at 10 & $9.40\times10^{-3}$ & 1.41 & 0.0925 & 1.39 & \cellcolor{selrow}0.0443 & \cellcolor{selrow}0.0933 & 15.6 & 19.3\\
+SINDy, trained at 100 & 0.107 & 16 & 1.06 & 16 & 7.29 & 15.4 & \cellcolor{selrow}1.44 & \cellcolor{selrow}1.78\\
+\bottomrule
+\end{tabular}
+\caption{Cross-test, Rel (\%), cosine flux, last period. Shaded: each model at its own training frequency.}
+\label{tab:cross}
+\end{table}
+
+\textbf{Inferences.}\vspace{-2pt}
+\begin{itemize}[itemsep=1pt]
+\item \textbf{At low frequency SINDy finds the Galerkin model,} even its dependence on $\Cs-\Cavg$ ($\xi_2=-\xi_1$, unforced): to 0.1\% at $\omega=1$; at $\omega=0.1$ to 1\%, or $-34.996$, $-9.999$ with the end points dropped (the coarse $\Delta\tau=0.31$ misses the start).
+\item \textbf{At high frequency the coefficients change.} At $\omega=100$ SINDy gives $(-133.2,+133.2,-17.6)$, unchanged in the first three digits by C4 or dropped end points, so the shift is not explained by the derivative approximations tested; the fast data call for a stronger pull of $\Cs$ towards $\Cavg$ than the parabola gives.
+\item \textbf{Each model works best at its own frequency} (Table~\ref{tab:cross}): trained at $\omega=100$ it cuts the error there from 16.3\% to 1.44\%, but its gap error is 16\% at low frequency. On the multisine SINDy beats Galerkin from $\omega=1$ up (2.9 times at $\omega=100$, Figure~\ref{fig:sindytest}).
+\end{itemize}
+
+\section{Conclusions}
+\textbf{Physics.} $\Cavg$ records only the net lithium transferred; $\Cs$ keeps the history of the flux (timing, frequency) and depends on the diffusivity. \textbf{Reduced models.} Galerkin, derived from the physics, is highly accurate at low frequency (last-period error below 0.12\% up to $\omega=5$) but degrades at high frequency (20.95\% at $\omega=200$); SINDy, learned from data, recovers it at low frequency and adapts at high frequency, but its coefficients depend on the training frequency. The fixed-coefficient two-equation models tested here cannot cover the full frequency range. \textbf{Limitations.} Both were tested with constant $f=1$ only, on one random multisine, and run times were not measured. \textbf{What I take from this.} The shape a reduced model assumes decides what it can capture, and fitting to data improves a model locally, not everywhere. The outcome is not a universal replacement for the PDE but an understanding of when a two-state description is enough, where it breaks down, and what a faster-flux model must add.
+
+
+\end{document}
